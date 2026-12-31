@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swingo Code · Поток и разбор</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1016;--box:#111820;--line:#25303b;--sub:#9aaabd;--mint:#62e1bb;--gold:#ffc977}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:15px system-ui,sans-serif;color:#f1f6fa}
+main{max-width:1480px;margin:auto;padding:0 4% 20px}
+header,.row,.toolbar,.brand,.mode,.replay,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row,.toolbar{justify-content:space-between}header{padding:22px 0;border-bottom:1px solid var(--line)}
+.brand{font-weight:650;font-size:20px;letter-spacing:-.6px}.brand svg{width:32px}
+time,.mono,output{font:14px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+button,select,.button{font:inherit;color:inherit;border:1px solid #354251;border-radius:9px;background:#19232d;padding:10px 14px;cursor:pointer}
+button:hover,select:hover,.button:hover{border-color:var(--mint)}
+button:disabled{opacity:.45;cursor:default}
+.mode{gap:4px;background:#080c11;border:1px solid var(--line);border-radius:12px;padding:4px}
+.mode button{background:transparent;border-color:transparent;color:var(--sub);padding:8px 15px}
+.mode button[aria-pressed=true]{background:#203b39;color:var(--mint)}
+small,p,.legend,time{color:var(--sub);font-size:13px}p{line-height:1.6;margin:12px 0 0}
+h1{margin:0;font-size:clamp(23px,3vw,32px);letter-spacing:-1px}
+strong{color:var(--mint);font-size:12px;letter-spacing:.7px}
+.toolbar{margin:24px 0 16px}
+.card{border:1px solid var(--line);border-radius:16px;background:var(--box);overflow:hidden}
+.legend{padding:16px;gap:20px}.legend span::before{content:'●';color:var(--c);margin-right:6px}
+#plot{height:clamp(330px,51vh,730px);width:100%;display:block;touch-action:pan-y}
+#bar{min-height:34px;padding:5px 16px;color:#d4dfe9;line-height:1.6}
+.replay{padding:14px;border-top:1px solid var(--line)}input[type=range]{accent-color:var(--mint);flex:1;min-width:120px}
+.primary{background:var(--mint);color:#082319;font-weight:650;border-color:transparent}
+a{color:var(--mint);text-underline-offset:4px}#widget{height:clamp(420px,65vh,900px)}
+#load{margin:20px}.tradingview-widget-copyright{text-align:center;padding:4px;font:13px system-ui}
+[hidden]{display:none!important}.button:focus-within{outline:2px solid var(--mint)}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+details{margin-top:14px;font-size:14px;color:#a2b5c6}summary{cursor:pointer}
+@media(max-width:700px){main{padding:0 3% 12px}header{padding:14px 0}button,select,.button{font-size:13px;padding:9px 10px}.toolbar{margin-top:14px}
+.mode{order:3;width:100%}.mode button{flex:1}.legend{gap:9px;font-size:11px;padding:11px}#bar{font-size:12px;min-height:50px;padding:5px 10px}
+.replay{gap:9px;padding:10px}input[type=range]{order:4;flex-basis:100%}.replay output{margin-left:auto;font-size:12px}
+#ny{font-size:12px}.row{gap:8px}}
+
+#pulse{font-size:13px;color:#b7c8d6;padding:0 0 14px}#last{font-size:12px;color:#64e3bc}
+#analysis{padding:18px;margin-top:18px}h2{font-size:19px;letter-spacing:-.5px;margin:0}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+#metrics div{background:#19232d;border-radius:10px;padding:11px}b{display:block;font:500 20px monospace;margin-top:5px}
+#facts{color:#d3e0eb}.airow{display:flex;flex-wrap:wrap;gap:9px;border-top:1px solid var(--line);padding-top:14px;margin-top:15px}
+.airow select{min-width:0;max-width:100%;flex:auto}#answer:not(:empty){padding:12px;border-left:2px solid var(--mint);white-space:pre-wrap;color:#dfe9f0}
+#plot{height:clamp(305px,43vh,590px)}#state{flex:1;min-width:180px}
+@media(max-width:660px){#analysis{padding:12px}#metrics{grid-template-columns:repeat(2,1fr);gap:7px}.mode{flex-wrap:nowrap}.mode button{font-size:12px;padding:10px 4px}.airow button{flex:auto}#model{max-width:55%}}
+@media(max-width:480px){
+ .mode button{min-height:44px;padding:10px 2px}button,.button,select{min-height:44px}
+ .toolbar{gap:10px}#plot{width:100%;height:42vh;min-height:280px}
+ #metrics div{min-width:0;overflow-wrap:anywhere}
+ #bar,.mono{overflow-wrap:anywhere}.replay{justify-content:space-between}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#64e3bc" rx="9"/><path d="M5 21L12 12L19 19L27 8M20 8H27V15" stroke="#0a211b" stroke-width="3" fill="none"/></svg>Swingo Code</div>
+<div class="mode"><button id="live" aria-pressed="false">Поток</button><button id="local" aria-pressed="true">Повтор</button><button id="tv" aria-pressed="false">TradingView</button></div>
+<time id="ny"></time>
+</header>
+<section id="lab">
+<div class="toolbar"><div><strong id="kind">ДЕМО · ИСКУССТВЕННЫЕ ДАННЫЕ</strong><h1>Нью-Йорк · 1 мин</h1></div>
+<div id="feedTools" class="row" hidden><select id="src" aria-label="Источник свечей"><option value="demo">Демо · симуляция</option><option id="spxOption" value="spx">SPX · Massive</option><option id="csvOption" value="csv">Мой live.csv</option></select><button id="pause">Пауза</button></div>
+<div class="row" id="oldTools"><button id="demo">Пример</button><label class="button">Открыть CSV<input type="file" id="file" accept=".csv,text/csv"></label></div></div>
+<div id="pulse" class="row" hidden><span id="state" role="status"></span><span class="mono" id="last"></span></div><div class="card">
+<div class="legend"><span style="--c:#62e1bb">09:30–10:00 · Диапазон</span><span style="--c:#ffc977">10:15 · Отметка</span></div>
+<div id="bar" class="mono" aria-live="off"></div>
+<svg id="plot" role="img" aria-label="Свечной график в режиме повтора"></svg>
+<div id="controls" class="replay">
+<button id="play" class="primary">Запустить</button><button id="step">+1 мин</button><button id="jump">К 10:15</button>
+<input id="seek" type="range" min="1" aria-label="Показать свечи до выбранного момента"><output id="position"></output></div></div>
+<p id="notice" role="status"></p>
+<section id="analysis" class="card">
+ <div class="row"><h2>Разбор свечей</h2><small id="scope"></small></div>
+ <div id="metrics"><div><small>Закрытие</small><b id="closePrice">—</b></div><div><small>Тело</small><b id="bodySize">—</b></div><div><small>Верхняя тень</small><b id="wickUp">—</b></div><div><small>Нижняя тень</small><b id="wickDown">—</b></div></div>
+ <p id="facts"></p>
+ <div class="airow" id="aiControls"><select id="focus" aria-label="Вопрос к модели"><option value="body">Форма свечи</option><option value="trend">Структура движения</option><option value="range">Диапазон 09:30</option></select>
+ <button id="models">Модели</button><select id="model" aria-label="Модель Ollama"><option value="">Ollama</option></select><button id="explain" class="primary">Спросить ИИ</button></div>
+ <p id="modelStatus">Для ИИ запусти Ollama и нажми «Модели». Числа выше вычисляются без ИИ.</p>
+ <p id="answer" role="status"></p>
+</section>
+<details><summary>Как открыть свои свечи</summary><p>Нужен CSV до 1 МБ за один день, с минутными свечами в порядке времени Нью-Йорка. Первая строка — <code>time,open,high,low,close</code>, пример следующей — <code>09:30,100.2,101.4,100,101</code>. Разделитель — запятая, дробная часть через точку. Каждая следующая строка ровно на минуту позже. Цены должны быть положительными. Файл обрабатывается в этой вкладке. В локальной версии с сервером кнопка ИИ отправляет выбранные цены на этот сервер. <a href="data:text/csv;charset=utf-8,time%2Copen%2Chigh%2Clow%2Cclose%0A09%3A30%2C100.2%2C101.4%2C100%2C101%0A09%3A31%2C101%2C101.2%2C99%2C100" download="example.csv">Скачать пример</a></p></details>
+</section>
+<section id="market" hidden>
+<div class="toolbar"><div><strong>ТОЛЬКО ПРОСМОТР · ВОЗМОЖНА ЗАДЕРЖКА</strong><h1>Свечи TradingView</h1></div>
+<div class="row"><select id="ticker" aria-label="Инструмент"><option value="SP:SPX">SPX · S&amp;P 500</option><option value="AMEX:SPY">SPY · ETF на S&amp;P 500</option></select>
+<select id="tf" aria-label="Начальный интервал"><option value="1">1 мин</option><option value="5" selected>5 мин</option><option value="15">15 мин</option><option value="60">1 час</option><option value="D">1 день</option></select>
+<button id="retry">Обновить</button></div></div>
+<div class="card" id="widget"></div>
+<p id="status" role="status"></p>
+<p>Если график недоступен для встраивания, <a id="external" target="_blank" rel="noopener noreferrer">открой инструмент на TradingView ↗</a>. Для анализа свечей используй «Поток» или «Повтор».</p>
+</section>
+<p>Без подключения к брокеру и отправки заявок. Вкладка TradingView загружает внешний виджет через интернет.</p>
+</main>
+<script src="core.js"></script>
+<script src="app.js"></script>
+<script src="live.js"></script>
+</body></html>
